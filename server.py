@@ -31,6 +31,7 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )
 logger = logging.getLogger("workday-mcp")
+load_dotenv()
 
 REQUIRED_ENV_VARS = ("WORKDAY_TENANT", "WORKDAY_HOST", "WORKDAY_CLIENT_ID", "WORKDAY_CLIENT_SECRET")
 
@@ -85,7 +86,7 @@ register_tools(mcp, get_client)
 
 
 if __name__ == "__main__":
-    load_dotenv()
+    
     _validate_startup_env()
     logger.info("Starting Workday MCP server on 0.0.0.0:%s (streamable-http, path=/mcp)", PORT)
     mcp.run(transport="streamable-http")
