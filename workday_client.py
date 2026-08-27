@@ -131,13 +131,26 @@ class WorkdayClient:
         # ready if that flow gets added later.
         self.api_base = f"{self.host}/ccx/api/v1/{self.tenant}"
 
-        # Never log the secret. The URL and client_id are safe and this is
-        # the single most useful line when debugging a 401 at startup.
+        # Workday API Clients can be configured to expect client
+        # authentication either as an HTTP Basic header (client_secret_basic,
+        # the default here) or as extra fields in the POST body
+        # (client_secret_post). If you get a generic 400 "Invalid request"
+        # from the token endpoint with the default, set
+        # WORKDAY_TOKEN_AUTH_METHOD=post and try again.
+        self.token_auth_method = os.environ.get("WORKDAY_TOKEN_AUTH_METHOD", "basic").strip().lower()
+        if self.token_auth_method not in ("basic", "post"):
+            raise WorkdayConfigError(
+                f"WORKDAY_TOKEN_AUTH_METHOD must be 'basic' or 'post', got: {self.token_auth_method!r}"
+            )
+
+        # Never log the secret. The URL, client_id, and auth method are safe
+        # and are the most useful line when debugging a 400/401 at startup.
         logger.info(
-            "Workday client configured: token_url=%s api_base=%s client_id=%s",
+            "Workday client configured: token_url=%s api_base=%s client_id=%s token_auth_method=%s",
             self.token_url,
             self.api_base,
             self.client_id,
+            self.token_auth_method,
         )
 
         self._http = httpx.AsyncClient(timeout=30.0)
@@ -156,11 +169,21 @@ class WorkdayClient:
                 return self._token
 
             try:
-                response = await self._http.post(
-                    self.token_url,
-                    data={"grant_type": "client_credentials"},
-                    auth=(self.client_id, self.client_secret),
-                )
+                if self.token_auth_method == "post":
+                    response = await self._http.post(
+                        self.token_url,
+                        data={
+                            "grant_type": "client_credentials",
+                            "client_id": self.client_id,
+                            "client_secret": self.client_secret,
+                        },
+                    )
+                else:
+                    response = await self._http.post(
+                        self.token_url,
+                        data={"grant_type": "client_credentials"},
+                        auth=(self.client_id, self.client_secret),
+                    )
             except httpx.RequestError as exc:
                 raise WorkdayAPIError(0, f"Could not reach Workday token endpoint: {exc}") from exc
 
