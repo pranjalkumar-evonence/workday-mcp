@@ -100,6 +100,20 @@ class WorkdayClient:
         self.client_id = _require_env("WORKDAY_CLIENT_ID")
         self.client_secret = _require_env("WORKDAY_CLIENT_SECRET")
 
+        # Common misconfiguration: WORKDAY_HOST already includes the API
+        # path (e.g. someone copied the full API base URL instead of just
+        # the host). Strip it back off rather than silently doubling it up
+        # into something like ".../ccx/api/v1/tenant/ccx/api/v1/tenant".
+        api_suffix = f"/ccx/api/v1/{self.tenant}"
+        if self.host.endswith(api_suffix):
+            logger.warning(
+                "WORKDAY_HOST appears to already include the API path (%s). "
+                "Stripping it — set WORKDAY_HOST to just the host "
+                "(e.g. https://your-instance.workday.com) to avoid this warning.",
+                api_suffix,
+            )
+            self.host = self.host[: -len(api_suffix)]
+
         # Workday usually follows a predictable {host}/ccx/oauth2/{tenant}/...
         # pattern, but some tenants issue explicit endpoints that differ from
         # this default (custom gateways, non-standard hostnames, etc). If
